@@ -1,5 +1,6 @@
 import type { HospitalData, Row } from "./datasets";
 import { DEPARTMENTS } from "./departments";
+import { bestPractice } from "./energy";
 import { PERIOD_MONTHS, daysInMonth, monthIndex } from "./period";
 
 /**
@@ -56,6 +57,7 @@ const WARDS: WardSpec[] = [
   { code: "ORT", beds: 44, occ: 0.63, alos: 5.4, emergency: 0.29, doctors: 11, nurses: 50, openDoc: 0, openNurse: 2, medsPerPatient: 470 },
   { code: "CAR", beds: 40, occ: 0.97, alos: 4.7, emergency: 0.62, doctors: 11, nurses: 54, openDoc: 2, openNurse: 6, medsPerPatient: 880 },
   { code: "NEU", beds: 30, occ: 0.86, alos: 6.9, emergency: 0.66, doctors: 7, nurses: 38, openDoc: 1, openNurse: 3, medsPerPatient: 720 },
+  { code: "ONC", beds: 36, occ: 0.84, alos: 6.4, emergency: 0.24, doctors: 10, nurses: 46, openDoc: 1, openNurse: 3, medsPerPatient: 2400 },
   { code: "PED", beds: 32, occ: 0.58, alos: 3.3, emergency: 0.52, doctors: 9, nurses: 50, openDoc: 0, openNurse: 1, medsPerPatient: 260 },
   { code: "OBG", beds: 34, occ: 0.71, alos: 3.2, emergency: 0.34, doctors: 9, nurses: 48, openDoc: 1, openNurse: 2, medsPerPatient: 300 },
   { code: "ICU", beds: 22, occ: 0.91, alos: 4.0, emergency: 0.86, doctors: 13, nurses: 64, openDoc: 2, openNurse: 11, medsPerPatient: 2900 },
@@ -63,6 +65,26 @@ const WARDS: WardSpec[] = [
 ];
 
 const FLOOR_M2 = 57_000;
+
+/**
+ * Energy by section: floor area and how each section compares with its best-practice benchmark
+ * (1 = on the benchmark). The story: the old geriatrics wing and the operating theatres lose heat,
+ * intensive care runs equipment around the clock, obstetrics uses a lot of water; the rest is fine.
+ * The section totals are scaled so they add up exactly to the hospital's meter readings.
+ */
+const SECTION_SPEC: { code: string; area: number; perf: [number, number, number] }[] = [
+  { code: "ICU", area: 4300, perf: [1.38, 1.12, 1.08] },
+  { code: "SUR", area: 8600, perf: [1.04, 1.42, 1.02] },
+  { code: "CAR", area: 5000, perf: [1.02, 1.08, 1.0] },
+  { code: "ORT", area: 4800, perf: [0.96, 1.05, 0.98] },
+  { code: "INT", area: 9500, perf: [1.0, 1.1, 1.05] },
+  { code: "NEU", area: 3300, perf: [0.95, 1.06, 1.0] },
+  { code: "ONC", area: 4300, perf: [1.05, 1.04, 1.03] },
+  { code: "PED", area: 3800, perf: [0.92, 1.08, 1.04] },
+  { code: "OBG", area: 4200, perf: [0.97, 1.1, 1.36] },
+  { code: "GER", area: 5600, perf: [0.94, 1.62, 1.06] },
+  { code: "MGT", area: 3600, perf: [1.08, 1.02, 0.95] },
+];
 const DOCTOR_COST = 96_000; // € per FTE and year, incl. contributions
 const NURSE_COST = 47_500;
 
@@ -118,6 +140,16 @@ export function demoData(): HospitalData {
     };
   });
 
+  // Energy by section: best-practice use × the section's performance, scaled to the meter totals
+  const yearTotal = (k: string) => energy.reduce((t, e) => t + Number(e[k]), 0);
+  const params = [["electricity_kwh", 0], ["heat_kwh", 1], ["water_m3", 2]] as const;
+  const sections: Row[] = SECTION_SPEC.map((x) => ({ section: x.code, floor_area_m2: x.area }));
+  for (const [col, i] of params) {
+    const raw = SECTION_SPEC.map((x) => x.area * bestPractice(x.code)[i] * x.perf[i]);
+    const f = yearTotal(col) / raw.reduce((t, v) => t + v, 0);
+    sections.forEach((row, j) => { row[col] = round(raw[j] * f, i === 2 ? 0 : -2); });
+  }
+
   const building: Row[] = [{ floor_area_m2: FLOOR_M2, space_in_use_pct: 70, or_utilisation_pct: 64, avg_travel_min: 31 }];
 
   return {
@@ -126,6 +158,7 @@ export function demoData(): HospitalData {
     staff: { rows: staff, ...supplied("HR department · P. Novotná", "2026-11-02") },
     costs: { rows: costs, ...supplied("Finance · L. Svoboda", "2026-11-05") },
     energy: { rows: energy, ...supplied("Technical department · J. Kovář", "2026-11-03") },
+    sections: { rows: sections, ...supplied("Technical department · sub-meter readout", "2026-11-03") },
     building: { rows: building, ...supplied("Technical department · J. Kovář", "2026-10-20") },
   };
 }

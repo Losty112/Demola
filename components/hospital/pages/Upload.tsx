@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
 import { INPUT } from "@/components/flow/fields";
 import { DATASETS, DATASET_BY_ID, checkCsv, templateCsv, type CheckResult, type DatasetId } from "@/lib/hospital/datasets";
-import { DEPARTMENTS } from "@/lib/hospital/departments";
+import { DEPARTMENTS, MANAGEMENT } from "@/lib/hospital/departments";
 import { PERIOD_LABEL } from "@/lib/hospital/period";
 import { actions, type HospitalState } from "@/lib/hospital/store";
 import { NAV } from "@/components/layout/TopNav";
@@ -92,7 +92,7 @@ function UploadFlow({ s, initial }: { s: HospitalState; initial?: DatasetId }) {
             <Icon name="download" className="h-4 w-4" /> template-{id}.csv
           </button>
           <p className="mt-2 text-xs text-muted">
-            {def.grain === "month-ward" ? `Months and wards are already filled in (${DEPARTMENTS.length} wards × 12 months); type only the numbers. ` : def.grain === "ward" ? `All ${DEPARTMENTS.length} wards are listed; delete the rows of wards your hospital does not have. ` : def.grain === "month" ? "The 12 months are already filled in. " : ""}
+            {def.grain === "month-ward" ? `Months and wards are already filled in (${DEPARTMENTS.length} wards × 12 months); type only the numbers. ` : def.grain === "ward" ? `All ${DEPARTMENTS.length} wards are listed; delete the rows of wards your hospital does not have. ` : def.grain === "section" ? `All ${DEPARTMENTS.length} wards and the management floor (${MANAGEMENT.code}) are listed; delete the rows of sections your hospital does not have. ` : def.grain === "month" ? "The 12 months are already filled in. " : ""}
             Wards: {DEPARTMENTS.map((d) => d.code).join(", ")}.
           </p>
         </Card>

@@ -1,7 +1,6 @@
 "use client";
 import { useState } from "react";
 import { Card } from "@/components/ui/Card";
-import { IconCount } from "@/components/ui/Icon";
 import { formatEuro, formatEuroCompact, formatInt } from "@/lib/format";
 import { OTHER_HOSPITALS, openPostsOf } from "@/lib/hospital/others";
 import { DEPARTMENT_BY_CODE } from "@/lib/hospital/departments";
@@ -17,7 +16,7 @@ export function Staff() {
   const [ward, setWard] = useState<string | null>(null);
   const [mapSel, setMapSel] = useState<string | null>(null);
   return (
-    <PageShell title="Doctors & staff" icon="doctor" intro="Doctors, nurses, open posts and staff cost for each ward. Staff cost comes from the spending upload, so it is entered only once.">
+    <PageShell title="Doctors & staff" icon="doctor" intro={<>Doctors, nurses, open posts and staff cost for each ward. Staff is counted in <b className="text-ink">FTE (full-time equivalent)</b>: one FTE is one full-time job, so two people working half-time count as 1 FTE. Staff cost comes from the spending upload, so it is entered only once.</>}>
       <RequireProfile>
         {(s) => {
           const v = s.view;
@@ -28,39 +27,54 @@ export function Staff() {
           return (
             <>
               <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <Figure icon="doctor" label="Doctors" value={formatInt(t.doctors ?? 0)} hint="FTE, filled posts" />
-                <Figure icon="nurse" label="Nurses" value={formatInt(t.nurses ?? 0)} hint="FTE, filled posts" />
+                <Figure icon="doctor" label="Doctors" value={formatInt(t.doctors ?? 0)} hint="FTE in occupied posts" />
+                <Figure icon="nurse" label="Nurses" value={formatInt(t.nurses ?? 0)} hint="FTE in occupied posts" />
                 <Figure icon="alert" label="Open posts" value={formatInt(t.openPosts ?? 0)} hint={`${pct(share)} of all posts`} tone={share >= 0.08 ? "bad" : share >= 0.04 ? "warn" : "good"} />
                 <Figure icon="euro" label="Staff cost" value={staffCost !== null ? formatEuroCompact(staffCost) : "—"} hint={staffCost !== null && t.doctors !== null && t.nurses !== null ? `${formatEuro(staffCost / (t.doctors + t.nurses))} per FTE` : "needs spending data"} />
               </div>
 
-              <Card title="By ward" subtitle="Each figure is one person (FTE). Faded figures are open posts. Click a ward to show it on the map.">
+              <Card title="By ward" subtitle="One row per ward. Occupied posts in FTE; open posts with their share of all posts of that kind (occupied + open). Click a ward to show it on the map.">
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[760px] text-sm">
-                    <thead><tr className="text-left text-xs text-muted">
-                      {["Ward", "Doctors", "Nurses", "Open posts", "Staff cost"].map((h) => <th key={h} scope="col" className="pb-2 pr-3 font-medium">{h}</th>)}
-                    </tr></thead>
+                    <thead className="text-left text-xs text-muted">
+                      <tr>
+                        <th scope="col" rowSpan={2} className="pb-2 pr-3 align-bottom font-medium">Ward</th>
+                        <th scope="colgroup" colSpan={2} className="border-b border-line pb-1.5 pl-3 font-semibold text-ink">Doctors</th>
+                        <th scope="colgroup" colSpan={2} className="border-b border-line pb-1.5 pl-3 font-semibold text-ink">Nurses</th>
+                        <th scope="col" rowSpan={2} className="pb-2 pl-3 text-right align-bottom font-medium">Staff cost</th>
+                      </tr>
+                      <tr>
+                        {["Occupied posts", "Open posts", "Occupied posts", "Open posts"].map((h, i) => <th key={i} scope="col" className="pt-1.5 pb-2 pl-3 font-medium">{h}</th>)}
+                      </tr>
+                    </thead>
                     <tbody>
                       {v.wards.map((w) => {
-                        const tone = openTone(w.openShare ?? 0);
                         const on = ward === w.code;
                         return (
-                          <tr key={w.code} onClick={() => { setWard(on ? null : w.code); setMapSel(null); }} className={`cursor-pointer border-t border-line align-top ${on ? "bg-brand-500/15" : ""}`}>
+                          <tr key={w.code} onClick={() => { setWard(on ? null : w.code); setMapSel(null); }} className={`cursor-pointer border-t border-line ${on ? "bg-brand-500/15" : ""}`}>
                             <th scope="row" className="py-2.5 pr-3 text-left font-medium">
                               <button type="button" aria-pressed={on} className="text-left hover:underline" onClick={(e) => { e.stopPropagation(); setWard(on ? null : w.code); setMapSel(null); }}>{w.name}</button>
                             </th>
-                            <td className="py-2.5 pr-3"><IconCount name="doctor" count={w.doctors ?? 0} empty={w.openDoctor ?? 0} max={22} className="text-brand-600" label={`${formatInt(w.doctors ?? 0)} doctors, ${w.openDoctor ?? 0} open posts`} /></td>
-                            <td className="py-2.5 pr-3 whitespace-nowrap"><span className="font-semibold tabular-nums">{formatInt(w.nurses ?? 0)}</span> <span className="text-xs text-muted">FTE</span></td>
-                            <td className="py-2.5 pr-3">
-                              <span className={`font-semibold ${tone.cls}`}>{(w.openDoctor ?? 0) + (w.openNurse ?? 0)}</span>
-                              <span className="text-xs text-muted"> · {w.openDoctor} doctors, {w.openNurse} nurses · {pct(w.openShare ?? 0)}</span>
-                            </td>
-                            <td className="py-2.5 tabular-nums">{w.cost ? formatEuro(w.cost.staff) : "—"}</td>
+                            <Posts filled={w.doctors} open={w.openDoctor} />
+                            <Posts filled={w.nurses} open={w.openNurse} />
+                            <td className="py-2.5 pl-3 text-right tabular-nums">{w.cost ? formatEuro(w.cost.staff) : "—"}</td>
                           </tr>
                         );
                       })}
                     </tbody>
+                    <tfoot>
+                      <tr className="border-t-2 border-line font-semibold">
+                        <th scope="row" className="py-2.5 pr-3 text-left">Whole hospital</th>
+                        <Posts filled={t.doctors} open={v.wards.reduce((a, w) => a + (w.openDoctor ?? 0), 0)} />
+                        <Posts filled={t.nurses} open={v.wards.reduce((a, w) => a + (w.openNurse ?? 0), 0)} />
+                        <td className="py-2.5 pl-3 text-right tabular-nums">{staffCost !== null ? formatEuro(staffCost) : "—"}</td>
+                      </tr>
+                    </tfoot>
                   </table>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-3 text-xs text-muted">
+                  <span>Open posts are coloured by their share:</span>
+                  {[0.02, 0.05, 0.1].map((x) => { const tt = openTone(x); return <span key={x} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: tt.fill }} />{tt.label} ({x < 0.04 ? "under 4%" : x < 0.08 ? "4–8%" : "8% or more"})</span>; })}
                 </div>
               </Card>
 
@@ -71,6 +85,22 @@ export function Staff() {
         }}
       </RequireProfile>
     </PageShell>
+  );
+}
+
+/** Two cells: occupied posts (FTE) and open posts with their share of all posts, coloured like the map. */
+function Posts({ filled, open }: { filled: number | null; open: number | null }) {
+  if (filled === null || open === null) return <><td className="py-2.5 pl-3 text-muted">—</td><td className="py-2.5 pl-3 text-muted">—</td></>;
+  const share = filled + open ? open / (filled + open) : 0;
+  const tone = openTone(share);
+  return (
+    <>
+      <td className="py-2.5 pl-3 tabular-nums">{formatInt(filled)}</td>
+      <td className="py-2.5 pl-3 whitespace-nowrap tabular-nums">
+        <span className={`font-semibold ${tone.cls}`}>{formatInt(open)}</span>
+        <span className={`ml-1.5 text-xs ${tone.cls}`}>({pct(share)})</span>
+      </td>
+    </>
   );
 }
 

@@ -78,3 +78,27 @@ test("month and date labels use fixed names (never \"Sept\")", () => {
   assert.equal(dateLabel("2026-11-03T10:15:00.000Z"), "3 Nov 2026");
   assert.equal(dateLabel("not a date"), "not a date");
 });
+
+import { floorPlan, sectionViews } from "../lib/hospital/energy";
+
+test("energy by section: sections add up to the meters, benchmark matches the hospital benchmark, 3–4 sections per floor", () => {
+  const data = demoData();
+  const rows = data.sections!.rows;
+  assert.equal(rows.length, 11, "10 wards + management floor");
+  const sumOf = (k: string) => rows.reduce((t, r) => t + Number(r[k]), 0);
+  const meter = (k: string) => data.energy!.rows.reduce((t, r) => t + Number(r[k]), 0);
+  for (const k of ["electricity_kwh", "heat_kwh", "water_m3"]) assert.ok(Math.abs(sumOf(k) / meter(k) - 1) < 0.001, k);
+  assert.equal(sumOf("floor_area_m2"), Number(data.building!.rows[0].floor_area_m2));
+
+  const secs = sectionViews(rows, DEFAULT_BENCHMARK.energy);
+  const area = secs.reduce((t, s) => t + s.area, 0);
+  const benchEnergy = secs.reduce((t, s) => t + s.area * (s.bench.electricity + s.bench.heat), 0) / area;
+  assert.ok(Math.abs(benchEnergy - DEFAULT_BENCHMARK.energy) < 1e-6);
+  // The demo tells a story: a few sections in alert, most within the benchmark
+  const alerts = secs.filter((s) => s.anyAlert).map((s) => s.code).sort();
+  assert.deepEqual(alerts, ["GER", "ICU", "OBG", "SUR"]);
+
+  const { floors } = floorPlan(secs);
+  assert.deepEqual(floors.map((f) => f.codes.length), [4, 3, 3, 1]);
+  assert.deepEqual(floors.at(-1)!.codes, ["MGT"]);
+});

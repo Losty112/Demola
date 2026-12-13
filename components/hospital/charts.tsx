@@ -18,7 +18,7 @@ export function MonthlyBars({ data, series, unit, height = 260 }: { data: ({ mon
         <XAxis dataKey="label" {...axis} interval="preserveStartEnd" />
         <YAxis {...axis} width={52} tickFormatter={(v) => formatCompact(Number(v))} />
         <Tooltip {...tooltipStyle} cursor={{ fill: "rgba(255,255,255,0.05)" }} formatter={(v, name) => [`${formatInt(Number(v))} ${unit}`, name]} />
-        {series.length > 1 && <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />}
+        {series.length > 1 && <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} itemSorter={null} />}
         {series.map((s, i) => (
           <Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color} stackId={s.stack} radius={!s.stack || i === series.length - 1 ? [4, 4, 0, 0] : 0} maxBarSize={36} />
         ))}
@@ -86,7 +86,7 @@ export function CostSplitBars({ data, selected, onSelect }: { data: { code: stri
         <XAxis type="number" {...axis} tickFormatter={(v) => `€${formatCompact(Number(v))}`} />
         <YAxis type="category" dataKey="name" {...axis} width={170} tick={{ fill: "#dbe3ef", fontSize: 12 }} />
         <Tooltip {...tooltipStyle} cursor={{ fill: "rgba(255,255,255,0.05)" }} formatter={(v, name) => [`€${formatInt(Number(v))}`, name]} />
-        <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
+        <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} itemSorter={null} />
         {COST_SERIES.map((s, i) => (
           <Bar key={s.key} dataKey={s.key} name={s.label} stackId="c" fill={s.color} maxBarSize={22} radius={i === COST_SERIES.length - 1 ? [0, 4, 4, 0] : 0}
             onClick={(d) => onSelect?.((d as unknown as { code: string }).code)} cursor={onSelect ? "pointer" : undefined}>

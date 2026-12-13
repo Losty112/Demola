@@ -1,21 +1,18 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Icon } from "@/components/ui/Icon";
 import { demoData } from "@/lib/hospital/demo";
 import { deriveView } from "@/lib/hospital/derive";
-import { actions } from "@/lib/hospital/store";
 import { CountUp } from "./CountUp";
 import { Intro } from "./Intro";
 
 const demo = deriveView(demoData());
 
 /**
- * The opening page: one main button ("My hospital"), "What if scenarios" (under construction) and a quick
- * login as the demo hospital with all data filled in. Figures at the bottom describe the demo hospital.
+ * The opening page: one main button ("My hospital") and "What if scenarios" (under construction).
+ * "My hospital" offers the demo hospital or your own profile. Figures at the bottom describe the demo hospital.
  */
 export function StartScreen() {
-  const router = useRouter();
   const stats: { label: string; value: React.ReactNode; hint: string }[] = [
     { label: "Wards", value: <CountUp to={demo.wards.length} />, hint: "in the demo hospital" },
     { label: "Beds", value: <CountUp to={demo.totals.beds ?? 0} />, hint: "licensed" },
@@ -46,11 +43,6 @@ export function StartScreen() {
             <span className="flex items-center gap-2 text-sm font-semibold">What if scenarios <span className="rounded bg-watch/25 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-watch">Under construction</span></span>
             <span className="block text-xs text-white/65">Close or shrink a ward, see the effect →</span>
           </Link>
-          <button type="button" onClick={() => { actions.signInDemo(); router.push("/hospital"); }}
-            className="rounded-full border border-par/60 bg-par/15 px-7 py-3.5 text-left backdrop-blur transition hover:bg-par/35 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
-            <span className="flex items-center gap-2 text-sm font-semibold text-white"><Icon name="user" className="h-4 w-4" /> Log in as demo hospital</span>
-            <span className="block text-xs text-white/65">All data already filled in →</span>
-          </button>
         </div>
       </div>
 

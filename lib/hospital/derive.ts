@@ -73,7 +73,7 @@ const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const n = (v: unknown) => Number(v);
 
 export function deriveView(data: HospitalData): HospitalView {
-  const has = { wards: !!data.wards, patients: !!data.patients, staff: !!data.staff, costs: !!data.costs, energy: !!data.energy, building: !!data.building };
+  const has = { wards: !!data.wards, patients: !!data.patients, staff: !!data.staff, costs: !!data.costs, energy: !!data.energy, sections: !!data.sections, building: !!data.building };
   const wardRows = data.wards?.rows ?? [];
   const pat = data.patients?.rows ?? [];
   const staff = data.staff?.rows ?? [];
