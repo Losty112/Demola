@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { BackgroundVideo } from "@/components/flow/BackgroundVideo";
 import { Card } from "@/components/ui/Card";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { DATASET_BY_ID, type DatasetId } from "@/lib/hospital/datasets";
@@ -9,12 +8,12 @@ import { PERIOD_LABEL, dateLabel } from "@/lib/hospital/period";
 import { actions, useHospital, type HospitalState } from "@/lib/hospital/store";
 import { INPUT } from "@/components/flow/fields";
 
-/** Frame of every inner page: dimmed background, title, the hospital and period it is about. */
+/** Frame of every inner page: plain #2a2a30 background (the video stays on the start page only), title, the hospital and period it is about. */
 export function PageShell({ title, intro, icon, badge, children }: { title: string; intro?: ReactNode; icon?: IconName; badge?: ReactNode; children: ReactNode }) {
   const { profile } = useHospital();
   return (
     <>
-      <BackgroundVideo dim="reading" />
+      <div aria-hidden="true" className="fixed inset-0 -z-10 bg-stage" />
       <div className="mx-auto w-full max-w-[1320px] space-y-6 px-4 pb-20 pt-32 sm:px-6 xl:pt-24">
         <header className="fade-in flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">

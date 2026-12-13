@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/copy-map-worker.mjs",
     "dev": "next dev -p 3000",
+    "prebuild": "node scripts/copy-map-worker.mjs",
     "build": "next build",
     "start": "next start -p 3000",
     "lint": "eslint",
@@ -16,6 +18,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
+    "maplibre-gl": "^6.22.0",
     "next": "16.2.11",
     "react": "19.2.4",
     "react-dom": "19.2.4",

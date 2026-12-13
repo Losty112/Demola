@@ -18,7 +18,7 @@ const METRICS: { key: Metric; label: string; unit: string; fmt: (v: number) => s
 export function Patients() {
   const [metric, setMetric] = useState<Metric>("admissions");
   return (
-    <PageShell title="Patients" icon="person" intro="How many patients come, how long they stay and what they cost, split by ward. Cost per patient = everything the ward spent ÷ its patients.">
+    <PageShell title="Patients" icon="person" intro="How many patients come, how long they stay and what they cost, split by ward. Cost per patient = everything the ward spent / its patients.">
       <RequireProfile>
         {(s) => {
           const v = s.view;
@@ -35,13 +35,14 @@ export function Patients() {
             <>
               <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <Figure icon="person" label="Patients" value={formatInt(t.admissions ?? 0)} hint="admissions in 12 months" />
-                <Figure icon="clock" label="Average stay" value={`${(t.alos ?? 0).toFixed(1)} days`} hint="bed-days ÷ admissions" />
-                <Figure icon="euro" label="Cost per patient" value={t.costPerPatient ? formatEuro(t.costPerPatient) : "—"} hint={v.has.costs ? "all spending ÷ patients" : "needs spending data"} />
+                <Figure icon="clock" label="Average stay" value={`${(t.alos ?? 0).toFixed(1)} days`} hint="bed-days / admissions" />
+                <Figure icon="euro" label="Cost per patient" value={t.costPerPatient ? formatEuro(t.costPerPatient) : "—"} hint={v.has.costs ? "all spending / patients" : "needs spending data"} />
                 <Figure icon="ambulance" label="Emergency admissions" value={`${Math.round(emShare * 100)}%`} hint={`${formatInt(t.emergency ?? 0)} unplanned`} tone={emShare > 0.6 ? "warn" : "brand"} />
               </div>
 
               <div className="grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-                <Card title="By ward" subtitle="Pick what to compare">
+                <Card title="By ward" subtitle="Pick what to compare"
+                  action={<span className="shrink-0 rounded-full border border-line bg-white/5 px-3 py-1 text-xs text-muted">Statistics from the past 12 months</span>}>
                   <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Figure to show">
                     {METRICS.map((x) => (
                       <button key={x.key} type="button" aria-pressed={x.key === metric} onClick={() => setMetric(x.key)}
@@ -56,7 +57,7 @@ export function Patients() {
                 </Card>
               </div>
 
-              <Card title="Ward table" subtitle="12 months">
+              <Card title="Patients, costs and emergency share" subtitle="The statistics are shown from the past 12 months.">
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[640px] text-sm">
                     <thead><tr className="text-left text-xs text-muted">

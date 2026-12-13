@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Card } from "@/components/ui/Card";
-import { Icon, IconCount } from "@/components/ui/Icon";
+import { Icon } from "@/components/ui/Icon";
 import { STATUS_META, capacityStatus } from "@/lib/closure/status";
 import { formatEuro, formatEuroCompact, formatInt } from "@/lib/format";
 import { OTHER_HOSPITALS } from "@/lib/hospital/others";
@@ -35,10 +35,11 @@ export function Wards() {
                         <span className="font-semibold">{w.name}</span>
                         {st && <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${st.chip}`}>{st.glyph} {Math.round((w.occupancy ?? 0) * 100)}%</span>}
                       </div>
-                      <div className="mt-2 flex items-center gap-2 text-xs text-muted">
+                      <div className="mt-2 flex items-baseline gap-1.5 text-xs text-muted">
+                        <Icon name="bed" className="h-4 w-4 self-center text-par" />
                         {w.freeBeds !== null
-                          ? <><IconCount name="bed" count={w.freeBeds} max={14} label={`${formatInt(w.freeBeds)} free beds on a typical day`} /> <span>free of {w.beds}</span></>
-                          : <span>{w.beds} beds</span>}
+                          ? <><b className="text-lg leading-none font-semibold tabular-nums text-par">{formatInt(w.freeBeds)}</b><span>free of <b className="font-semibold text-ink tabular-nums">{formatInt(w.beds)}</b> beds on a typical day</span></>
+                          : <span><b className="font-semibold text-ink tabular-nums">{formatInt(w.beds)}</b> beds</span>}
                       </div>
                       {w.cost && <div className="mt-1.5 text-xs text-muted"><Icon name="euro" className="mr-1 inline h-3.5 w-3.5" />{formatEuroCompact(w.cost.total)} in 12 months</div>}
                     </button>
@@ -73,13 +74,9 @@ function WardDetail({ w }: { w: WardView }) {
     <Card title={w.name} subtitle="Beds on a typical day and spending over 12 months">
       <div className="space-y-5">
         <div>
-          <div className="mb-2 flex items-center justify-between text-xs text-muted">
-            <span>Beds · <span className="text-par">green = free</span>, grey = occupied</span>
-            <b className="text-ink">{w.beds} beds</b>
-          </div>
           {occupied !== null
-            ? <IconCount name="bed" count={w.freeBeds ?? 0} empty={occupied} max={120} iconClass="h-5 w-5" label={`${formatInt(w.freeBeds ?? 0)} of ${w.beds} beds free on a typical day`} />
-            : <p className="text-sm text-muted">Upload patients to see how many beds are free.</p>}
+            ? <BedSlider beds={w.beds} occupied={occupied} />
+            : <><div className="mb-2 text-xs text-muted"><b className="text-ink">{w.beds} beds</b></div><p className="text-sm text-muted">Upload patients to see how many beds are free.</p></>}
           {w.alos !== null && <p className="mt-2 text-xs text-muted">{formatInt(w.admissions ?? 0)} patients · average stay {w.alos.toFixed(1)} days</p>}
         </div>
         {w.cost ? (
@@ -99,6 +96,42 @@ function WardDetail({ w }: { w: WardView }) {
         ) : <p className="text-sm text-muted">Upload spending to see what this ward costs.</p>}
       </div>
     </Card>
+  );
+}
+
+/**
+ * Beds on a typical day as a slider: the track is all beds, the thumb sits at the number occupied.
+ * Grey part = occupied, green part = free. Read-only: it shows the data, nothing is moved.
+ */
+function BedSlider({ beds, occupied }: { beds: number; occupied: number }) {
+  const occ = Math.round(occupied);
+  const free = Math.max(0, beds - occ);
+  const pctOcc = beds ? Math.min(100, (occ / beds) * 100) : 0;
+  const st = STATUS_META[capacityStatus(beds ? occ / beds : 0)];
+  return (
+    <div>
+      <div className="mb-3 flex items-end justify-between gap-3">
+        <div>
+          <div className="text-xs text-muted">Occupied</div>
+          <div className="font-display text-3xl leading-none tabular-nums text-ink">{formatInt(occ)}</div>
+        </div>
+        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${st.chip}`}>{st.glyph} {Math.round(pctOcc)}% full</span>
+        <div className="text-right">
+          <div className="text-xs text-muted">Free</div>
+          <div className="font-display text-3xl leading-none tabular-nums text-par">{formatInt(free)}</div>
+        </div>
+      </div>
+      <div role="meter" aria-valuemin={0} aria-valuemax={beds} aria-valuenow={occ} aria-label={`Beds on a typical day: ${formatInt(occ)} occupied, ${formatInt(free)} free of ${formatInt(beds)}`}
+        className="relative h-3 rounded-full bg-par/70">
+        <div className="absolute inset-y-0 left-0 rounded-full bg-white/35" style={{ width: `${pctOcc}%` }} />
+        <div className="absolute top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-surface bg-ink shadow-card" style={{ left: `${pctOcc}%` }} />
+      </div>
+      <div className="mt-2 flex justify-between text-[11px] text-muted tabular-nums">
+        <span>0</span>
+        <span><b className="text-ink">{formatInt(beds)}</b> beds in total</span>
+        <span>{formatInt(beds)}</span>
+      </div>
+    </div>
   );
 }
 

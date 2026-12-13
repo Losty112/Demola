@@ -32,3 +32,19 @@ export function resolveDepartment(input: string): string | null {
   const d = DEPARTMENTS.find((x) => x.code.toLowerCase() === v || x.name.toLowerCase() === v);
   return d?.code ?? null;
 }
+
+/**
+ * Sections of the building for energy sub-metering: every department plus the management floor.
+ * The Energy page draws them floor by floor (lib/hospital/energy.ts).
+ */
+export const MANAGEMENT: Department = { code: "MGT", name: "Management floor" };
+export const SECTIONS: Department[] = [...DEPARTMENTS, MANAGEMENT];
+export const SECTION_BY_CODE = Object.fromEntries(SECTIONS.map((d) => [d.code, d])) as Record<string, Department>;
+
+/** Like resolveDepartment, but also accepts the management floor ("MGT", "Management floor" or "management"). */
+export function resolveSection(input: string): string | null {
+  const v = input.trim().toLowerCase();
+  if (v === "management") return MANAGEMENT.code;
+  const d = SECTIONS.find((x) => x.code.toLowerCase() === v || x.name.toLowerCase() === v);
+  return d?.code ?? null;
+}

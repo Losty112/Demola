@@ -27,11 +27,47 @@ export function tilesCovering(box: { north: number; south: number; west: number;
   return out;
 }
 
-/**
- * Basemap: standard OpenStreetMap tiles (CARTO's free dark tiles now answer "API key required").
- * They are light, so maps draw them through TILE_FILTER to get a dark street map. Fine for a prototype;
- * for production use a tile provider with a key (OSM's tile usage policy).
- */
-export const tileUrl = (t: Pick<Tile, "x" | "y" | "z">) => `https://tile.openstreetmap.org/${t.z}/${t.x}/${t.y}.png`;
-export const TILE_FILTER = "invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9) saturate(0.4)";
+// ---------------------------------------------------------------------------------------------------
+// Web-Mercator view: places markers in SVG units exactly where the MapLibre basemap draws the same place.
+
+/** Longitude / latitude to Web-Mercator world coordinates (0..1, y grows southwards). */
+export const mercX = (lon: number) => (lon + 180) / 360;
+export const mercY = (lat: number) => {
+  const s = Math.sin((lat * Math.PI) / 180);
+  return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
+};
+export const lonOfMercX = (x: number) => x * 360 - 180;
+export const latOfMercY = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
+
+/** A map frame W×H (SVG units) centred on (cx, cy) in world coordinates, k SVG units per world width. */
+export interface MapView { W: number; H: number; cx: number; cy: number; k: number }
+
+/** Fits the points (plus a margin in degrees) into a W×H frame with `pad` units of padding. */
+export function fitView(points: { lat: number; lon: number }[], W: number, H: number, pad: number, margin = { lat: 0.012, lon: 0.03 }): MapView {
+  const lats = points.map((p) => p.lat), lons = points.map((p) => p.lon);
+  const x0 = mercX(Math.min(...lons) - margin.lon), x1 = mercX(Math.max(...lons) + margin.lon);
+  const y0 = mercY(Math.max(...lats) + margin.lat), y1 = mercY(Math.min(...lats) - margin.lat);
+  const k = Math.min((W - 2 * pad) / (x1 - x0), (H - 2 * pad) / (y1 - y0));
+  return { W, H, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, k };
+}
+
+/** Position of a place in the frame, in SVG units. */
+export const projectView = (v: MapView, lat: number, lon: number): [number, number] =>
+  [v.W / 2 + (mercX(lon) - v.cx) * v.k, v.H / 2 + (mercY(lat) - v.cy) * v.k];
+
+/** MapLibre camera for the frame drawn `widthPx` CSS pixels wide (MapLibre's world is 512 px at zoom 0). */
+export const cameraFor = (v: MapView, widthPx: number) => ({
+  center: [lonOfMercX(v.cx), latOfMercY(v.cy)] as [number, number],
+  zoom: Math.log2((v.k * widthPx) / v.W / 512),
+});
+
+// ---------------------------------------------------------------------------------------------------
+// Basemap: OpenStreetMap's "Shortbread" vector tiles, drawn light by MapLibre (components/maps/BaseMap.tsx).
+
+/** Vector tiles in the Shortbread schema, served by the OpenStreetMap Foundation (zoom 0–14). */
+export const SHORTBREAD_TILES = "https://vector.openstreetmap.org/shortbread_v1/{z}/{x}/{y}.mvt";
+/** Fonts for the few place names on the map (Shortbread tiles carry no fonts). */
+export const MAP_GLYPHS = "https://tiles.versatiles.org/assets/glyphs/{fontstack}/{range}.pbf";
 export const MAP_ATTRIBUTION = "© OpenStreetMap contributors";
+/** Land colour, also shown while tiles load or if they cannot be reached. */
+export const MAP_LAND = "#f3f1ec";

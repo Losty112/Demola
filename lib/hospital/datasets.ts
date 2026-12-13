@@ -1,12 +1,12 @@
 import { parseCsv } from "../csv";
-import { DEPARTMENTS, DEPARTMENT_BY_CODE, resolveDepartment } from "./departments";
+import { DEPARTMENTS, DEPARTMENT_BY_CODE, SECTIONS, SECTION_BY_CODE, resolveDepartment, resolveSection } from "./departments";
 import { PERIOD_LABEL, PERIOD_MONTHS, monthLabel, normaliseMonth } from "./period";
 
 /**
  * The upload datasets. Each number lives in exactly one dataset and is uploaded once;
  * every page only reads it from there (e.g. staff cost lives in "costs", not in "staff").
  */
-export type DatasetId = "wards" | "patients" | "staff" | "costs" | "energy" | "building";
+export type DatasetId = "wards" | "patients" | "staff" | "costs" | "energy" | "sections" | "building";
 
 export type Row = Record<string, string | number>;
 
@@ -21,7 +21,7 @@ export interface Upload {
 
 export type HospitalData = Partial<Record<DatasetId, Upload>>;
 
-type ColType = "month" | "ward" | "int" | "number" | "percent";
+type ColType = "month" | "ward" | "section" | "int" | "number" | "percent";
 
 export interface Column {
   key: string;
@@ -37,7 +37,7 @@ export interface DatasetDef {
   /** Usually supplied by */
   owner: string;
   /** One row per … */
-  grain: "ward" | "month" | "month-ward" | "single";
+  grain: "ward" | "section" | "month" | "month-ward" | "single";
   columns: Column[];
   /** Pages that show this data */
   usedOn: string[];
@@ -101,6 +101,18 @@ export const DATASETS: DatasetDef[] = [
     usedOn: ["My hospital", "Energy"],
   },
   {
+    id: "sections", title: "Energy by section", owner: "Technical department", grain: "section",
+    description: "Sub-meter totals over the 12 months for each section of the building — every ward plus the management floor — with the section's floor area.",
+    columns: [
+      { key: "section", label: "Section", type: "section", hint: "ward code or name, or MGT for the management floor" },
+      { key: "floor_area_m2", label: "Floor area", type: "number", hint: "m², net" },
+      { key: "electricity_kwh", label: "Electricity", type: "number", hint: "kWh / 12 months" },
+      { key: "heat_kwh", label: "Heating", type: "number", hint: "kWh / 12 months" },
+      { key: "water_m3", label: "Water", type: "number", hint: "m³ / 12 months" },
+    ],
+    usedOn: ["Energy"],
+  },
+  {
     id: "building", title: "Building", owner: "Technical department", grain: "single",
     description: "A few facts about the building and access. One row.",
     columns: [
@@ -127,6 +139,7 @@ export function templateCsv(id: DatasetId): string {
   const blank = (pre: Record<string, string>) => header.map((k) => csvCell(pre[k] ?? ""));
   let rows: string[][] = [];
   if (def.grain === "ward") rows = DEPARTMENTS.map((d) => blank({ ward: d.code }));
+  else if (def.grain === "section") rows = SECTIONS.map((d) => blank({ section: d.code }));
   else if (def.grain === "month") rows = PERIOD_MONTHS.map((m) => blank({ month: m }));
   else if (def.grain === "month-ward") rows = PERIOD_MONTHS.flatMap((m) => DEPARTMENTS.map((d) => blank({ month: m, ward: d.code })));
   else rows = [blank({})];
@@ -193,6 +206,10 @@ export function checkCsv(id: DatasetId, text: string): CheckResult {
         const code = resolveDepartment(v);
         if (!code) { ok = false; say(errors, v ? `Row ${line}: the ward “${v}” is not in the department list. Use one of: ${DEPARTMENTS.map((d) => d.code).join(", ")}.` : `Row ${line}: the ward is empty.`); }
         else row[c.key] = code;
+      } else if (c.type === "section") {
+        const code = resolveSection(v);
+        if (!code) { ok = false; say(errors, v ? `Row ${line}: the section “${v}” is not in the list. Use one of: ${SECTIONS.map((d) => d.code).join(", ")}.` : `Row ${line}: the section is empty.`); }
+        else row[c.key] = code;
       } else if (c.type === "month") {
         const m = normaliseMonth(v);
         if (!m) { ok = false; say(errors, `Row ${line}: “${v || "(empty)"}” is not a month. Write it like 2026-01.`); }
@@ -215,9 +232,9 @@ export function checkCsv(id: DatasetId, text: string): CheckResult {
       say(errors, `Row ${line}: there are more emergency admissions (${row.emergency_admissions}) than admissions (${row.admissions}).`);
       return;
     }
-    const key = def.grain === "month-ward" ? `${row.month}|${row.ward}` : def.grain === "month" ? String(row.month) : def.grain === "ward" ? String(row.ward) : "single";
+    const key = def.grain === "month-ward" ? `${row.month}|${row.ward}` : def.grain === "month" ? String(row.month) : def.grain === "ward" ? String(row.ward) : def.grain === "section" ? String(row.section) : "single";
     if (seen.has(key)) {
-      const what = def.grain === "month-ward" ? `${DEPARTMENT_BY_CODE[String(row.ward)].name} in ${monthLabel(String(row.month))}` : def.grain === "month" ? monthLabel(String(row.month)) : def.grain === "ward" ? DEPARTMENT_BY_CODE[String(row.ward)].name : "the building";
+      const what = def.grain === "month-ward" ? `${DEPARTMENT_BY_CODE[String(row.ward)].name} in ${monthLabel(String(row.month))}` : def.grain === "month" ? monthLabel(String(row.month)) : def.grain === "ward" ? DEPARTMENT_BY_CODE[String(row.ward)].name : def.grain === "section" ? SECTION_BY_CODE[String(row.section)].name : "the building";
       say(errors, `Row ${line}: ${what} appears twice (also in row ${seen.get(key)}). Keep one row.`);
       return;
     }
