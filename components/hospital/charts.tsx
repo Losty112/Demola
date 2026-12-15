@@ -97,3 +97,27 @@ export function CostSplitBars({ data, selected, onSelect }: { data: { code: stri
     </ResponsiveContainer>
   );
 }
+
+/** Bars over time with free labels (days, hours); click a bar to drill into it. Highlighted bars stand out. */
+export function TimeBars({ data, unit, color, height = 280, onSelect, highlight, format = (v) => formatInt(v) }: {
+  data: { label: string; value: number | null; hint?: string }[]; unit: string; color: string; height?: number;
+  onSelect?: (index: number) => void; highlight?: (index: number) => boolean; format?: (v: number) => string;
+}) {
+  const rows = data.map((d, i) => ({ ...d, i }));
+  return (
+    <ResponsiveContainer width="100%" height={height}>
+      <BarChart data={rows} margin={{ top: 8, right: 8, bottom: 4, left: 0 }}>
+        <CartesianGrid vertical={false} stroke={CHART.grid} />
+        <XAxis dataKey="label" {...axis} interval="preserveStartEnd" minTickGap={6} />
+        <YAxis {...axis} width={52} tickFormatter={(v) => formatCompact(Number(v))} />
+        <Tooltip {...tooltipStyle} cursor={{ fill: "rgba(255,255,255,0.05)" }}
+          labelFormatter={(l, p) => (p?.[0]?.payload as { hint?: string } | undefined)?.hint ?? String(l)}
+          formatter={(v) => [`${format(Number(v))} ${unit}`, ""]} />
+        <Bar dataKey="value" fill={color} radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={false}
+          onClick={(d) => onSelect?.((d as unknown as { i: number }).i)} cursor={onSelect ? "pointer" : undefined}>
+          {rows.map((d) => <Cell key={d.i} fill={color} fillOpacity={highlight && !highlight(d.i) ? 0.55 : 1} />)}
+        </Bar>
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}

@@ -3,10 +3,12 @@ import { useState } from "react";
 import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
 import { formatInt } from "@/lib/format";
-import { DAYS_IN_PERIOD, daysInMonth, monthYearLabel } from "@/lib/hospital/period";
+import { DAYS_IN_PERIOD, PERIOD_MONTHS, daysInMonth, monthLabel, monthYearLabel } from "@/lib/hospital/period";
+import { dailySplit, hourlySplit, weekdayName, weekdayOf } from "@/lib/hospital/energyProfile";
+import type { MonthView } from "@/lib/hospital/derive";
 import { ALERT_RATIO, PARAMS, PARAM_BY_KEY, floorPlan, sectionViews, type Param, type SectionView } from "@/lib/hospital/energy";
 import type { Reference } from "@/lib/db/repository";
-import { MonthlyBars } from "../charts";
+import { TimeBars } from "../charts";
 import { ALERT_FILL, Building3D, OK_FILL } from "../Building3D";
 import { Figure, NeedsData, PageShell, RequireProfile, Supplied } from "../shell";
 
@@ -25,7 +27,6 @@ const pctOver = (r: number) => { const d = Math.round((r - 1) * 100); return d =
  * against a best-practice benchmark hospital, in a 3D view by floor; then the whole hospital per month.
  */
 export function Energy({ reference }: { reference: Reference }) {
-  const [kind, setKind] = useState<Kind>("electricity");
   const [param, setParam] = useState<Param | "all">("all");
   const [sel, setSel] = useState<string | null>(null);
   return (
@@ -35,7 +36,6 @@ export function Energy({ reference }: { reference: Reference }) {
           const v = s.view;
           if (!v.has.energy && !v.has.sections) return <NeedsData needs={["energy", "sections"]} what="This page" />;
           const beds = v.totals.beds;
-          const k = KINDS.find((x) => x.key === kind)!;
           const perBed = (total: number | null, scale: number) => (beds && total !== null ? (total * scale) / (beds * DAYS_IN_PERIOD) : null);
           const kwhPerM2 = v.totals.floorArea ? ((v.totals.electricity ?? 0) + (v.totals.heat ?? 0)) / v.totals.floorArea : null;
           const secs = s.data.sections ? sectionViews(s.data.sections.rows, reference.benchmark.energy) : null;
@@ -79,45 +79,11 @@ export function Energy({ reference }: { reference: Reference }) {
                     <SectionDetail s={current} floor={floorPlan(secs).floors.find((f) => f.codes.includes(current.code))?.label ?? ""} />
                   </div>
 
-                  <HeatingPerM2 secs={secs} selected={current.code} onSelect={setSel} />
                   <SectionTable secs={secs} selected={current.code} onSelect={setSel} />
                 </>
               ) : <NeedsData needs={["sections"]} what="Energy by section and the 3D view" />}
 
-              {v.has.energy && (
-                <div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-                  <Card title="Per month" subtitle="Whole hospital">
-                    <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Consumption to show">
-                      {KINDS.map((x) => (
-                        <button key={x.key} type="button" aria-pressed={x.key === kind} onClick={() => setKind(x.key)}
-                          className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${x.key === kind ? "bg-brand-500 text-white" : "bg-brand-50 text-brand-700 hover:bg-brand-100"}`}>
-                          <Icon name={x.icon} className="h-3.5 w-3.5" />{x.label}
-                        </button>
-                      ))}
-                    </div>
-                    <MonthlyBars unit={k.unit} data={v.months.map((m) => ({ month: m.month, value: m[kind] }))} series={[{ key: "value", label: k.label, color: k.color }]} height={280} />
-                  </Card>
-                  <Card title="Per bed and day, by month" subtitle={beds ? `${formatInt(beds)} licensed beds` : "Needs the wards data"}>
-                    {beds ? (
-                      <table className="w-full text-sm">
-                        <thead><tr className="text-left text-xs text-muted"><th className="pb-2 font-medium">Month</th>{KINDS.map((x) => <th key={x.key} className="pb-2 text-right font-medium">{x.label} <span className="font-normal">({x.perBedUnit})</span></th>)}</tr></thead>
-                        <tbody>
-                          {v.months.map((m) => (
-                            <tr key={m.month} className="border-t border-line">
-                              <td className="py-1.5">{monthYearLabel(m.month)}</td>
-                              {KINDS.map((x) => {
-                                const val = m[x.key];
-                                const pb = val === null ? null : (val * x.scale) / (beds * daysInMonth(m.month));
-                                return <td key={x.key} className="py-1.5 text-right tabular-nums">{pb === null ? "—" : pb < 10 ? pb.toFixed(1) : formatInt(pb)}</td>;
-                              })}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    ) : <NeedsData needs={["wards"]} what="Consumption per bed" />}
-                  </Card>
-                </div>
-              )}
+              {v.has.energy && <ConsumptionOverTime months={v.months} secs={secs} />}
 
               {kwhPerM2 !== null ? (
                 <Card title="Whole hospital against the benchmark hospital" subtitle="Electricity + heating per m² of floor area and year">
@@ -173,31 +139,6 @@ function SectionDetail({ s, floor }: { s: SectionView; floor: string }) {
   );
 }
 
-/** Heating per m² for every section, against the best-practice benchmark: the main heating figure. */
-function HeatingPerM2({ secs, selected, onSelect }: { secs: SectionView[]; selected: string; onSelect: (c: string) => void }) {
-  const max = Math.max(...secs.map((s) => Math.max(s.perM2.heat, s.bench.heat))) * 1.08;
-  const sorted = [...secs].sort((a, b) => b.ratio.heat - a.ratio.heat);
-  return (
-    <Card title="Heating per m² against the benchmark hospital" subtitle="kWh per m² of floor area over 12 months, highest gap first. White mark = best practice for that kind of section.">
-      <ul className="space-y-2">
-        {sorted.map((s) => (
-          <li key={s.code}>
-            <button type="button" onClick={() => onSelect(s.code)} aria-pressed={selected === s.code}
-              className={`grid w-full grid-cols-[minmax(0,11rem)_minmax(0,1fr)_7rem] items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-white/5 ${selected === s.code ? "bg-brand-500/15" : ""}`}>
-              <span className="truncate">{s.name}</span>
-              <span className="relative h-3 rounded-full bg-white/10">
-                <span className="block h-full rounded-full" style={{ width: `${(s.perM2.heat / max) * 100}%`, background: s.alert.heat ? ALERT_FILL : OK_FILL }} />
-                <span className="absolute -top-1 -bottom-1 w-0.5 rounded bg-white" style={{ left: `${(s.bench.heat / max) * 100}%` }} />
-              </span>
-              <span className="text-right text-xs tabular-nums"><b className="text-ink">{formatInt(s.perM2.heat)}</b> <span className="text-muted">vs {formatInt(s.bench.heat)}</span></span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  );
-}
-
 /** All sections, all three parameters per m², with the gap to the benchmark. */
 function SectionTable({ secs, selected, onSelect }: { secs: SectionView[]; selected: string; onSelect: (c: string) => void }) {
   const { floors } = floorPlan(secs);
@@ -239,6 +180,118 @@ function SectionTable({ secs, selected, onSelect }: { secs: SectionView[]; selec
           </tbody>
         </table>
       </div>
+    </Card>
+  );
+}
+
+type Grain = "month" | "day" | "hour";
+const GRAINS: { key: Grain; label: string }[] = [{ key: "month", label: "Month by month" }, { key: "day", label: "Day by day" }, { key: "hour", label: "Hour by hour" }];
+const SELECT = "rounded-lg border border-line bg-panel px-2.5 py-1.5 text-xs text-ink";
+
+/**
+ * Consumption over time for the whole hospital or one section: month by month (meter readings),
+ * day by day or hour by hour (estimated from them). Click a bar to go one level finer.
+ */
+function ConsumptionOverTime({ months, secs }: { months: MonthView[]; secs: SectionView[] | null }) {
+  const [kind, setKind] = useState<Kind>("electricity");
+  const [grain, setGrain] = useState<Grain>("month");
+  const [month, setMonth] = useState(PERIOD_MONTHS[PERIOD_MONTHS.length - 1]);
+  const [day, setDay] = useState(15);
+  const [scope, setScope] = useState<string>("all");
+  const k = KINDS.find((x) => x.key === kind)!;
+
+  // A section's share of the hospital's use of this parameter (from the section sub-meters)
+  const sec = secs?.find((x) => x.code === scope) ?? null;
+  const secSum = secs?.reduce((t, x) => t + x.total[kind], 0) ?? 0;
+  const share = sec && secSum ? sec.total[kind] / secSum : 1;
+  const scopeName = sec ? sec.name : "Whole hospital";
+
+  const monthTotal = (m: string) => { const x = months.find((y) => y.month === m)?.[kind]; return x === null || x === undefined ? null : x * share; };
+  const days = daysInMonth(month);
+  const d = Math.min(day, days);
+  const mt = monthTotal(month);
+  const daily = mt === null ? [] : dailySplit(month, kind, mt);
+  const fmt = (v: number) => (v < 10 ? v.toFixed(1) : formatInt(v));
+  const dateText = (dd: number) => `${weekdayName(month, dd)} ${dd} ${monthYearLabel(month)}`;
+  const isWeekend = (dd: number) => [0, 6].includes(weekdayOf(month, dd));
+
+  let data: { label: string; value: number | null; hint?: string }[] = [];
+  let caption = "";
+  if (grain === "month") {
+    data = PERIOD_MONTHS.map((m) => ({ label: monthLabel(m), value: monthTotal(m), hint: monthYearLabel(m) }));
+    caption = "month by month · meter readings";
+  } else if (grain === "day") {
+    data = daily.map((v, i) => ({ label: String(i + 1), value: v, hint: dateText(i + 1) }));
+    caption = `day by day in ${monthYearLabel(month)} · estimated from the monthly reading`;
+  } else {
+    data = (daily.length ? hourlySplit(month, d, kind, daily[d - 1]) : []).map((v, h) => ({ label: String(h).padStart(2, "0"), value: v, hint: `${dateText(d)}, ${String(h).padStart(2, "0")}:00–${String(h + 1).padStart(2, "0")}:00` }));
+    caption = `hour by hour on ${dateText(d)} · estimated from the monthly reading`;
+  }
+  const vals = data.map((x) => x.value ?? 0);
+  const total = vals.reduce((a, b) => a + b, 0);
+  const peak = vals.indexOf(Math.max(...vals));
+  const drill = (i: number) => {
+    if (grain === "month") { setMonth(PERIOD_MONTHS[i]); setGrain("day"); }
+    else if (grain === "day") { setDay(i + 1); setGrain("hour"); }
+  };
+
+  return (
+    <Card title="Consumption over time" subtitle={`${scopeName} · ${caption}`}>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Consumption to show">
+          {KINDS.map((x) => (
+            <button key={x.key} type="button" aria-pressed={x.key === kind} onClick={() => setKind(x.key)}
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${x.key === kind ? "bg-brand-500 text-white" : "bg-brand-50 text-brand-700 hover:bg-brand-100"}`}>
+              <Icon name={x.icon} className="h-3.5 w-3.5" />{x.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex overflow-hidden rounded-full border border-line" role="group" aria-label="Time scale">
+          {GRAINS.map((g) => (
+            <button key={g.key} type="button" aria-pressed={g.key === grain} onClick={() => setGrain(g.key)}
+              className={`px-3 py-1 text-xs font-medium ${g.key === grain ? "bg-white/15 text-ink" : "text-muted hover:bg-white/5"}`}>{g.label}</button>
+          ))}
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {secs && (
+            <select className={SELECT} value={scope} onChange={(e) => setScope(e.target.value)} aria-label="Whole hospital or one section">
+              <option value="all">Whole hospital</option>
+              {secs.map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}
+            </select>
+          )}
+          {grain !== "month" && (
+            <select className={SELECT} value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Month">
+              {PERIOD_MONTHS.map((m) => <option key={m} value={m}>{monthYearLabel(m)}</option>)}
+            </select>
+          )}
+          {grain === "hour" && (
+            <select className={SELECT} value={d} onChange={(e) => setDay(Number(e.target.value))} aria-label="Day">
+              {Array.from({ length: days }, (_, i) => <option key={i} value={i + 1}>{dateText(i + 1)}</option>)}
+            </select>
+          )}
+        </div>
+      </div>
+
+      {data.length ? (
+        <TimeBars data={data} unit={k.unit} color={k.color} height={300} format={fmt}
+          onSelect={grain === "hour" ? undefined : drill}
+          highlight={grain === "day" ? (i) => !isWeekend(i + 1) : undefined} />
+      ) : <p className="py-10 text-center text-sm text-muted">No meter reading for {monthYearLabel(month)}.</p>}
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+        <span>
+          Total <b className="text-ink tabular-nums">{fmt(total)} {k.unit}</b>
+          {data.length > 0 && <> · highest {grain === "hour" ? "hour" : grain} <b className="text-ink">{data[peak].hint}</b> ({fmt(vals[peak])} {k.unit})</>}
+        </span>
+        <span>
+          {grain === "month" && "Click a month to see its days."}
+          {grain === "day" && "Click a day to see its hours. Weekends are lighter."}
+          {grain === "hour" && <button type="button" className="text-brand-600 hover:underline" onClick={() => setGrain("day")}>← back to the days of {monthYearLabel(month)}</button>}
+        </span>
+      </div>
+      {grain !== "month" && (
+        <p className="mt-2 text-[11px] text-muted">The meters are read once a month. Days and hours are estimated with a typical hospital load profile and add up exactly to the reading{sec ? "; a section gets its share from its sub-meter" : ""}. Upload interval meter data to replace the estimate.</p>
+      )}
     </Card>
   );
 }
