@@ -1,7 +1,7 @@
 import { PageShell, UnderConstruction } from "@/components/hospital/shell";
 import { ClosureSection } from "@/components/sections/ClosureSection";
 
-export const metadata = { title: "What if scenarios · Benchmark Hospital" };
+export const metadata = { title: "What if scenarios · ClearView" };
 
 /** What if scenarios — under construction. The ward closure model lives here so the work done is kept. */
 export default function Page() {

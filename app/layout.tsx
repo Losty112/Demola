@@ -10,7 +10,7 @@ const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter",
 const bebas = Bebas_Neue({ subsets: ["latin", "latin-ext"], weight: "400", variable: "--font-bebas", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Benchmark Hospital",
+  title: "ClearView",
   description: "Compare every hospital site against a benchmark hospital and see the real need before a decision is made.",
 };
 

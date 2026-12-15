@@ -28,12 +28,12 @@ export function TopNav({ demo }: { demo: boolean }) {
   return (
     <header className="fixed inset-x-0 top-0 z-40 border-b border-white/10 bg-night/92 text-white backdrop-blur-md">
       <div className="mx-auto flex w-full max-w-[1320px] items-center gap-3 px-4 pt-2.5 sm:px-6 xl:pb-2.5">
-        <Link href="/" aria-label="Benchmark Hospital – start page"
+        <Link href="/" aria-label="ClearView – start page"
           className="flex shrink-0 items-center gap-2 text-sm font-semibold tracking-wide focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-glow">
           <span className="grid h-7 w-7 place-items-center rounded-full border border-white/40">
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           </span>
-          <span className="hidden sm:inline xl:hidden 2xl:inline">Benchmark Hospital</span>
+          <span className="hidden sm:inline xl:hidden 2xl:inline">ClearView</span>
         </Link>
         <nav aria-label="Pages" className="hidden min-w-0 flex-1 overflow-x-auto xl:block">
           <NavLinks pathname={pathname} activeRef={active} />

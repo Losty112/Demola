@@ -27,7 +27,7 @@ export function StartScreen() {
           <span className="h-px w-8 bg-par" aria-hidden="true" /> For the hospital director
         </p>
         <h1 id="hero-title" className="font-display rise text-[clamp(4rem,11vw,9rem)] leading-[0.82] tracking-wide" style={{ animationDelay: "0.4s" }}>
-          Benchmark<br />Hospital
+          ClearView
         </h1>
         <p className="rise mt-5 max-w-md text-sm leading-relaxed text-white/80 sm:text-base" style={{ animationDelay: "0.55s" }}>
           See where your hospital is under pressure — beds, staff, cost and energy — before you decide what to change.

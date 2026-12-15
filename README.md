@@ -1,4 +1,4 @@
-# Benchmark Hospital
+# ClearView
 
 A comparable view of every hospital site against a benchmark hospital, so hospital directors see the real need before a decision about a site's role is made. Prototype with illustrative demo data.
 
