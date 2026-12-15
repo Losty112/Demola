@@ -102,3 +102,18 @@ test("energy by section: sections add up to the meters, benchmark matches the ho
   assert.deepEqual(floors.map((f) => f.codes.length), [4, 3, 3, 1]);
   assert.deepEqual(floors.at(-1)!.codes, ["MGT"]);
 });
+
+import { dailySplit, hourlySplit, weekdayOf } from "../lib/hospital/energyProfile";
+
+test("day and hour estimates add up exactly to the monthly meter reading", () => {
+  for (const p of ["electricity", "heat", "water"] as const) {
+    const days = dailySplit("2026-01", p, 1_000_000);
+    assert.equal(days.length, 31);
+    assert.ok(Math.abs(days.reduce((a, b) => a + b, 0) - 1_000_000) < 1e-6, p);
+    const hours = hourlySplit("2026-01", 14, p, days[13]);
+    assert.equal(hours.length, 24);
+    assert.ok(Math.abs(hours.reduce((a, b) => a + b, 0) - days[13]) < 1e-6, p);
+    assert.deepEqual(dailySplit("2026-01", p, 1_000_000), days, "deterministic");
+  }
+  assert.equal(weekdayOf("2026-11", 1), 0, "1 Nov 2026 is a Sunday");
+});
